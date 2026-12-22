@@ -4,12 +4,12 @@ A red spot travels clockwise on blue in about 1.2 seconds per lap. With `--meter
 
 ## Check compatibility
 
-- A standard FIFINE AM8 on USB, ID `3142:a010`, matching the tested USB layout and B5 0.7.4 version reply. Connect one AM8 at a time. The Pro and XLR-only operation are outside the scope of this tool.
+- A standard FIFINE AM8 on USB, ID `3142:a010`, manufacturer `MV-SILICON`, matching the tested USB layout. Connect one AM8 at a time. The Pro and XLR-only operation are outside the scope of this tool.
 - x86-64 Linux with `/usr/bin/python3` version 3.10 or newer. The Python code uses only the standard library.
 - Existing read/write access to the USB device, or a desktop with systemd, `systemd-run` and an authentication agent.
 - For the optional meter, local PipeWire with WirePlumber, `pw-dump` and `pw-record` in `/usr/bin`, and one capture source for the selected mic.
 
-Two standard AM8s reported USB release 1.00. On one running B5 0.7.3 with the USB name `fifine Microphone`, 250 chase frames and 90 solid-color frames left the preset unchanged. Linux completing a transfer does not tell you what the LEDs did. This release checks the USB name, descriptors and the full expected B5 0.7.4 version reply. If a check fails, stop there. This project contains no firmware or updater. Ask FIFINE about support for your particular revision before considering a change.
+Two standard AM8s reported USB release 1.00. On one running B5 0.7.3 with the USB name `fifine Microphone`, 250 chase frames and 90 solid-color frames left the preset unchanged. Linux completing a transfer does not tell you what the LEDs did. Lighting requires the USB name `fifine AM8`, matching USB and HID descriptors and the full expected B5 0.7.4 reply, including library versions. This project contains no firmware or updater. Ask FIFINE about support for your particular revision before considering a change.
 
 ## Install and run
 
@@ -20,10 +20,16 @@ Review the files first. Run these commands from the repository as your ordinary 
 ~/.local/bin/am8-chase --list
 ```
 
-Listing checks the Linux USB inventory without opening the microphone. Copy the physical port from the output and substitute it for the example value below. Start with light only.
+Listing checks the Linux USB inventory without opening the microphone. Copy the physical port from the output and substitute it for the example value below.
 
 ```sh
 port=1-2.3
+~/.local/bin/am8-chase --port "$port" --check
+```
+
+`--check` queries the firmware on either `fifine Microphone` or `fifine AM8`. It sends no lighting frames and opens no audio stream. It prints the USB name and release, the application version for recognized B5 replies, and whether lighting is supported. A successful query can report an unsupported version. Proceed only if the result says **supported for lighting**.
+
+```sh
 ~/.local/bin/am8-chase --port "$port" --seconds 15
 ```
 

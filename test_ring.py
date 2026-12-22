@@ -1,8 +1,12 @@
 """Offline checks. Run python3 -B -m unittest -v from this directory."""
 
+import io
 import struct
 import unittest
+from contextlib import redirect_stdout
+from unittest.mock import call, patch
 
+import am8_chase
 import animation
 import meter
 import usb_worker
@@ -53,6 +57,75 @@ class RingTests(unittest.TestCase):
         frame = animation.chase(1, 0)
         for rgb in ((126, 0, 0), (100, 100, 41)):
             self.assertFalse(usb_worker.valid(frame[:6] + bytes(rgb) + frame[9:]))
+
+
+class VersionTests(unittest.TestCase):
+    current = bytes.fromhex("a55a000e42000704022b020217020242350116").ljust(256, b"\0")
+    older = bytes.fromhex("a55a000e42000703022b020217020242350116").ljust(256, b"\0")
+
+    def test_known_versions_and_product(self):
+        self.assertEqual(usb_worker.classify(self.current, "fifine AM8"), "supported")
+        self.assertEqual(
+            usb_worker.classify(self.current, "fifine Microphone"), "mismatch"
+        )
+        self.assertEqual(usb_worker.classify(self.older, "fifine Microphone"), "older")
+        self.assertEqual(
+            am8_chase.profile(bytes(13) + b"\x01", "fifine AM8"),
+            "fifine AM8, USB release 1.00",
+        )
+
+    def test_unrecognized_replies(self):
+        for patch_number in (1, 6):
+            report = bytearray(self.current)
+            report[7] = patch_number
+            result = usb_worker.classify(report, "fifine AM8")
+            self.assertEqual(result, f"b5 0.7.{patch_number}")
+            self.assertIn(
+                f"B5 0.7.{patch_number}, unsupported", usb_worker.describe(result)
+            )
+        report[15:17] = b"XX"
+        self.assertEqual(usb_worker.classify(report, "fifine AM8"), "unknown")
+        for broken in (self.current[:-1], self.current[:18] + bytes(238), bytes(256)):
+            with self.assertRaises(ValueError):
+                usb_worker.classify(broken, "fifine AM8")
+        for result in ("b5 0.7.999", "b5 0.7.4\nREADY", "other"):
+            with self.assertRaises(ValueError):
+                usb_worker.describe(result)
+
+    @patch("usb_worker.fcntl.ioctl")
+    @patch("usb_worker.time.sleep")
+    @patch("usb_worker.control")
+    def test_check_only_queries_version(self, control, sleep, claim):
+        control.side_effect = [usb_worker.HID, None, self.current]
+        with redirect_stdout(io.StringIO()) as output, patch(
+            "usb_worker.select.select"
+        ) as wait:
+            usb_worker.serve(-1, "fifine AM8", check_only=True)
+        self.assertEqual(output.getvalue(), "supported\n")
+        wait.assert_not_called()
+        self.assertEqual(
+            control.call_args_list,
+            [
+                call(-1, 129, 6, 0x2200, bytes(36)),
+                call(-1, 33, 9, 0x200, usb_worker.VERSION),
+                call(-1, 161, 1, 0x100, bytes(256)),
+            ],
+        )
+
+    @patch("usb_worker.fcntl.ioctl")
+    @patch("usb_worker.select.select", return_value=([], [], []))
+    @patch("usb_worker.version")
+    @patch("usb_worker.control", return_value=usb_worker.HID)
+    def test_lighting_requires_both_version_checks(self, control, version, wait, claim):
+        for result in ("older", "mismatch", "unknown", "b5 0.7.6"):
+            version.return_value = result
+            with self.assertRaises(ValueError):
+                usb_worker.serve(-1, "fifine AM8")
+        wait.assert_not_called()
+        version.side_effect = ["supported", "older"]
+        with redirect_stdout(io.StringIO()) as output, self.assertRaises(ValueError):
+            usb_worker.serve(-1, "fifine AM8")
+        self.assertEqual(output.getvalue(), "READY\n")
 
 
 if __name__ == "__main__":

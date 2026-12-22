@@ -20,8 +20,15 @@ exec(compile(d,'ring-worker','exec'))
 """
 
 
-def command(port, path, ino, direct):
-    args = [port, path, str(ino), str(os.getuid()), str(os.getgid())]
+def command(port, path, ino, direct, check_only):
+    args = [
+        port,
+        path,
+        str(ino),
+        str(os.getuid()),
+        str(os.getgid()),
+        "check" if check_only else "light",
+    ]
     file = HERE / "usb_worker.py"
     if os.access(path, os.R_OK | os.W_OK):
         return ["/usr/bin/python3", "-IB", str(file), *args]
@@ -67,8 +74,8 @@ def list_ports():
             continue
         found += 1
         try:
-            usb.identify(d.name)
-            state = "matching USB layout, firmware unverified"
+            _, _, desc, product = usb.identify(d.name, check_only=True)
+            state = f"{profile(desc, product)}, firmware unverified"
         except (ValueError, OSError) as error:
             state = str(error)
         print(f"Port {d.name}  {state}")
@@ -76,11 +83,24 @@ def list_ports():
         print("No standard AM8 (3142:a010) found.")
 
 
+def profile(desc, product):
+    return f"{product}, USB release {desc[13]:x}.{desc[12]:02x}"
+
+
 def run(args):
-    path, ino, _ = usb.identify(args.port)
+    path, ino, desc, product = usb.identify(args.port, args.check)
     device = usb.SYS / args.port
+    cmd = command(args.port, path, ino, args.direct, args.check)
+    if args.check:
+        result = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+        usb.need(
+            result.returncode == 0 and device.stat().st_ino == ino,
+            "Version check failed or USB connection changed",
+        )
+        key = result.stdout.decode("ascii").strip()
+        print(f"{profile(desc, product)}. {usb.describe(key)}")
+        return
     serial = meter.target(device) if args.meter else None
-    cmd = command(args.port, path, ino, args.direct)
     count = 0
     stopping = False
 
@@ -158,10 +178,17 @@ def main():
     )
     timer = parser.add_mutually_exclusive_group()
     timer.add_argument(
+        "--check",
+        action="store_true",
+        help="Query firmware only, without lighting or audio",
+    )
+    timer.add_argument(
         "--seconds", type=int, default=15, help="Run for 1–3600 seconds (default 15)"
     )
     timer.add_argument("--hold", action="store_true", help="Continue until Ctrl+C")
     args = parser.parse_args()
+    if args.check and (args.list or args.meter):
+        parser.error("Use --check with --port and without --meter")
     try:
         if args.list:
             return list_ports()

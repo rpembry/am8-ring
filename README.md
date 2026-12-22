@@ -15,7 +15,13 @@ cd am8-ring
 ~/.local/bin/am8-chase --list
 ```
 
-Replace `1-2.3` with the port shown for your mic. Close other lighting controllers first.
+Replace `1-2.3` with the port shown for your mic. Close other lighting controllers first. **Check the firmware before trying the effect.** The check asks the device for its version without starting the lights or opening a microphone stream.
+
+```sh
+~/.local/bin/am8-chase --port 1-2.3 --check
+```
+
+When the checker recognizes the supported profile, try a short chase. The second command adds the meter.
 
 ```sh
 ~/.local/bin/am8-chase --port 1-2.3 --seconds 15
@@ -28,7 +34,13 @@ Press **Ctrl+C** to stop. Run `./install.sh --uninstall` from the checkout to re
 
 ## What we tested
 
-Fedora, standard USB AM8 (`3142:a010`), product string `fifine AM8`, B5 0.7.4 with matching library versions. The AM8 Pro and XLR-only connections are outside this release. USB release 1.00 alone cannot identify compatible units.
+We tested the standard USB AM8 (`3142:a010`) on Fedora. The same physical microphone reported USB release 1.00 both times. A second mic also ran the chase on B5 0.7.4. The AM8 Pro and XLR-only connections are outside this release.
+
+| Device reply | USB product | What we observed |
+| --- | --- | --- |
+| B5 0.7.3 | `fifine Microphone` | Preset stayed on. All eight checks returned the previous version reply. |
+| B5 0.7.4 | `fifine AM8` | All eight checks returned lighting replies. Tested profile with matching library versions. |
+| Other versions | Varies | Untested. The tool leaves the lights alone. |
 
 This independent project sends temporary lighting frames. It includes no firmware, flashing tools, background services or integration with a specific call app. You can run the offline checks with `python3 -B -m unittest -v`.
 

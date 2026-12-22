@@ -3,6 +3,7 @@
 import io
 import struct
 import unittest
+from types import SimpleNamespace
 from contextlib import redirect_stdout
 from unittest.mock import call, patch
 
@@ -83,8 +84,13 @@ class VersionTests(unittest.TestCase):
             self.assertIn(
                 f"B5 0.7.{patch_number}, unsupported", usb_worker.describe(result)
             )
-        report[15:17] = b"XX"
-        self.assertEqual(usb_worker.classify(report, "fifine AM8"), "unknown")
+        for offset in (4, 14, 15, 16, 17):
+            report = bytearray(self.current)
+            report[offset] ^= 1
+            self.assertEqual(usb_worker.classify(report, "fifine AM8"), "unknown")
+        report = bytearray(self.current)
+        report[8] ^= 1
+        self.assertEqual(usb_worker.classify(report, "fifine AM8"), "b5 0.7.4")
         for broken in (self.current[:-1], self.current[:18] + bytes(238), bytes(256)):
             with self.assertRaises(ValueError):
                 usb_worker.classify(broken, "fifine AM8")
@@ -111,6 +117,29 @@ class VersionTests(unittest.TestCase):
                 call(-1, 161, 1, 0x100, bytes(256)),
             ],
         )
+
+    @patch("usb_worker.SYS")
+    @patch("usb_worker.identify")
+    @patch("am8_chase.os.access", return_value=True)
+    @patch("am8_chase.subprocess.run")
+    @patch("meter.capture")
+    @patch("meter.target")
+    def test_check_cli(self, target, capture, run, access, identify, sysfs):
+        identify.return_value = ("device", 2, bytes(13) + b"\x01", "fifine Microphone")
+        (sysfs / "port").stat.return_value.st_ino = 2
+        run.return_value = SimpleNamespace(returncode=0, stdout=b"older\n")
+        with redirect_stdout(io.StringIO()) as output:
+            am8_chase.run(
+                SimpleNamespace(port="port", direct=True, check=True, meter=False)
+            )
+        self.assertIn(
+            "fifine Microphone, USB release 1.00. B5 0.7.3, unsupported",
+            output.getvalue(),
+        )
+        self.assertEqual(run.call_args.args[0][-1], "check")
+        self.assertEqual(run.call_args.kwargs["stdin"], am8_chase.subprocess.DEVNULL)
+        target.assert_not_called()
+        capture.assert_not_called()
 
     @patch("usb_worker.fcntl.ioctl")
     @patch("usb_worker.select.select", return_value=([], [], []))

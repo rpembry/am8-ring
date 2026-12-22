@@ -27,7 +27,7 @@ port=1-2.3
 ~/.local/bin/am8-chase --port "$port" --check
 ```
 
-`--check` queries the firmware on either `fifine Microphone` or `fifine AM8`. It sends no lighting frames and opens no audio stream. It prints the USB name and release, the application version for recognized B5 replies, and whether lighting is supported. A successful query can report an unsupported version. Proceed only if the result says **supported for lighting**.
+`--check` queries the firmware on either `fifine Microphone` or `fifine AM8`. It sends no lighting frames and opens no audio stream. It prints the USB name and release, the application version for recognized B5 replies, and whether lighting is supported. A successful query can report an unsupported version. Proceed only if the result says **B5 0.7.4, supported for lighting**.
 
 ```sh
 ~/.local/bin/am8-chase --port "$port" --seconds 15

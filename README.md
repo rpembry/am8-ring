@@ -1,5 +1,7 @@
 # AM8 Ring for Linux
 
+**[I Just Wanted to Change the Color of My Microphone (AI DRAFT)](https://randallembry.substack.com/p/i-just-wanted-to-change-the-color)** is the primary guide. It covers the firmware comparison, the 12 ring positions, the USB report format and the Linux setup.
+
 A red light circles the blue ring of a standard FIFINE AM8. Speak and the optional green meter brightens under the mute lamp. The red spot passes right through the meter.
 
 [Install, run and troubleshoot](USAGE.md) · [See how a frame is built](animation.py) · [Inspect USB checks](usb_worker.py)
@@ -39,7 +41,7 @@ We tested the standard USB AM8 (`3142:a010`) on Fedora. The same physical microp
 | Device reply | USB product | What we observed |
 | --- | --- | --- |
 | B5 0.7.3 | `fifine Microphone` | Preset stayed on. All eight checks returned the previous version reply. |
-| B5 0.7.4 | `fifine AM8` | All eight checks returned lighting replies. Tested profile with matching library versions. |
+| B5 0.7.4 | `fifine AM8` | On the same microphone after V5, all eight checks returned lighting replies. We saw the colors, chase and meter work. |
 | Other versions | Varies | Untested. The tool leaves the lights alone. |
 
 This independent project sends temporary lighting frames. It includes no firmware, flashing tools, background services or integration with a specific call app. You can run the offline checks with `python3 -B -m unittest -v`.
